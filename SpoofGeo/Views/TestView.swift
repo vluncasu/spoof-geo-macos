@@ -227,6 +227,15 @@ struct TestView: View {
         lines.append("  Active: \(loc.active)")
         lines.append("  [\(String(format: "%.6f", loc.spoofLat)), \(String(format: "%.6f", loc.spoofLon))]")
         lines.append("  \(loc.address)")
+        lines.append("  Config file: \(SpoofConfig.isActive ? "WRITTEN" : "not present")")
+        lines.append("")
+
+        lines.append("[DYLD Hook]")
+        lines.append("  Compiled: \(DylibManager.isCompiled ? "YES — \(DylibManager.dylibURL.path)" : "NO")")
+        lines.append("")
+
+        lines.append("[Chrome DevTools Protocol]")
+        lines.append("  CDP active: \(BrowserSpoofer.isCDPActive ? "YES (port \(BrowserSpoofer.debugPort))" : "NO")")
         lines.append("")
 
         let sims = SimHelper.bootedSimulators()
@@ -243,6 +252,14 @@ struct TestView: View {
         lines.append("[simctl test]")
         let (ok, msg) = SimHelper.testSimctl(lat: loc.spoofLat, lon: loc.spoofLon)
         lines.append("  \(ok ? "SUCCESS" : "FAILED"): \(msg)")
+
+        lines.append("")
+        lines.append("[Spoofed Apps]")
+        if loc.spoofedApps.isEmpty {
+            lines.append("  None")
+        } else {
+            for bid in loc.spoofedApps.sorted() { lines.append("  • \(bid)") }
+        }
 
         lines.append("")
         lines.append("=== End ===")

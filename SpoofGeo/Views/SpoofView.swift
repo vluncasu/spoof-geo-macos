@@ -22,8 +22,8 @@ struct SpoofView: View {
             }
             bottomBar
         }
-        .onChange(of: loc.spoofLat) { _, _ in flyTo() }
-        .onChange(of: loc.spoofLon) { _, _ in flyTo() }
+        .onChange(of: loc.spoofLat) { _, _ in flyTo(); loc.updateIfActive() }
+        .onChange(of: loc.spoofLon) { _, _ in flyTo(); loc.updateIfActive() }
     }
 
     // MARK: - Input Bar
@@ -233,8 +233,12 @@ struct SpoofView: View {
     }
 
     private func toggle() {
-        loc.active.toggle()
-        if loc.active { loc.applySpoof() }
+        if loc.active {
+            loc.stopSpoof()
+        } else {
+            loc.active = true
+            loc.applySpoof()
+        }
     }
 
     private func flyTo() {

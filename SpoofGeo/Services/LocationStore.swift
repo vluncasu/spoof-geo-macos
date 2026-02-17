@@ -41,9 +41,30 @@ class LocationStore: NSObject, ObservableObject, CLLocationManagerDelegate {
         }
     }
 
-    // MARK: - Spoof
+    // MARK: - Spoof (multi-method)
+
+    /// Start spoofing — writes config, pushes to simulators and any active CDP sessions
     func applySpoof() {
+        SpoofConfig.write(lat: spoofLat, lon: spoofLon)
         SimHelper.setLocation(lat: spoofLat, lon: spoofLon)
+        // Push to any active Chromium CDP sessions (silently fails if none)
+        DispatchQueue.global(qos: .userInitiated).async { [self] in
+            BrowserSpoofer.setGeolocation(lat: spoofLat, lon: spoofLon)
+        }
+    }
+
+    /// Stop spoofing — clears config + simulator
+    func stopSpoof() {
+        active = false
+        SpoofConfig.clear()
+        SimHelper.clearLocation()
+        spoofedApps.removeAll()
+    }
+
+    /// Re-apply when coordinates change while active
+    func updateIfActive() {
+        guard active else { return }
+        applySpoof()
     }
 
     // MARK: - GPX Export

@@ -17,6 +17,10 @@
 		B0000008 /* GPXExporter.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1000008; };
 		B0000009 /* Coords.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1000009; };
 		B0000010 /* SimHelper.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1000010; };
+		B0000020 /* SpoofConfig.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1000020; };
+		B0000021 /* BrowserSpoofer.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1000021; };
+		B0000022 /* DylibManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1000022; };
+		B0000023 /* AppLauncher.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1000023; };
 		B0000011 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = B1000011; };
 /* End PBXBuildFile section */
 
@@ -31,6 +35,10 @@
 		B1000008 /* GPXExporter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GPXExporter.swift; sourceTree = "<group>"; };
 		B1000009 /* Coords.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Coords.swift; sourceTree = "<group>"; };
 		B1000010 /* SimHelper.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SimHelper.swift; sourceTree = "<group>"; };
+		B1000020 /* SpoofConfig.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SpoofConfig.swift; sourceTree = "<group>"; };
+		B1000021 /* BrowserSpoofer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BrowserSpoofer.swift; sourceTree = "<group>"; };
+		B1000022 /* DylibManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DylibManager.swift; sourceTree = "<group>"; };
+		B1000023 /* AppLauncher.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppLauncher.swift; sourceTree = "<group>"; };
 		B1000011 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		B1000012 /* SpoofGeo.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = SpoofGeo.entitlements; sourceTree = "<group>"; };
 		B1000013 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
@@ -88,6 +96,10 @@
 				B1000008 /* GPXExporter.swift */,
 				B1000009 /* Coords.swift */,
 				B1000010 /* SimHelper.swift */,
+				B1000020 /* SpoofConfig.swift */,
+				B1000021 /* BrowserSpoofer.swift */,
+				B1000022 /* DylibManager.swift */,
+				B1000023 /* AppLauncher.swift */,
 			);
 			path = Services;
 			sourceTree = "<group>";
@@ -179,6 +191,10 @@
 				B0000008 /* GPXExporter.swift in Sources */,
 				B0000009 /* Coords.swift in Sources */,
 				B0000010 /* SimHelper.swift in Sources */,
+				B0000020 /* SpoofConfig.swift in Sources */,
+				B0000021 /* BrowserSpoofer.swift in Sources */,
+				B0000022 /* DylibManager.swift in Sources */,
+				B0000023 /* AppLauncher.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
