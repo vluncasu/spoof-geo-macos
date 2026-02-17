@@ -127,7 +127,58 @@ enum BrowserSpoofer {
     // MARK: - Safari JS
     // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
+    /// Enable Safari Developer menu + Allow JavaScript from Apple Events via defaults
+    @discardableResult
+    static func enableSafariJSFromAppleEvents() -> (Bool, String) {
+        // 1. Enable developer menu
+        shell("/usr/bin/defaults", ["write", "com.apple.Safari", "IncludeDevelopMenu", "-bool", "true"])
+        // 2. Enable "Allow JavaScript from Apple Events"
+        shell("/usr/bin/defaults", ["write", "com.apple.Safari", "AllowJavaScriptFromAppleEvents", "-bool", "true"])
+        // 3. Also enable for newer Safari versions (WebKit config)
+        shell("/usr/bin/defaults", ["write", "com.apple.Safari.SandboxBroker", "ShowDevelopMenu", "-bool", "true"])
+
+        // Verify
+        let (_, out, _) = shellCapture("/usr/bin/defaults", ["read", "com.apple.Safari", "AllowJavaScriptFromAppleEvents"])
+        let enabled = out.trimmingCharacters(in: .whitespacesAndNewlines) == "1"
+        if enabled {
+            return (true, "Safari JS from Apple Events — enabled")
+        }
+        return (false, "defaults write succeeded but verify returned: \(out)")
+    }
+
+    /// Check if Safari JS from Apple Events is already enabled
+    static var isSafariJSEnabled: Bool {
+        let (_, out, _) = shellCapture("/usr/bin/defaults", ["read", "com.apple.Safari", "AllowJavaScriptFromAppleEvents"])
+        return out.trimmingCharacters(in: .whitespacesAndNewlines) == "1"
+    }
+
     static func spoofSafari(lat: Double, lon: Double) -> (Bool, String) {
+        // Auto-enable JS from Apple Events if not already set
+        if !isSafariJSEnabled {
+            let safariWasRunning = !NSRunningApplication.runningApplications(withBundleIdentifier: safariID).isEmpty
+            let (ok, msg) = enableSafariJSFromAppleEvents()
+            if !ok { return (false, "Cannot enable Safari JS: \(msg)") }
+
+            // Safari must be restarted for the setting to take effect
+            if safariWasRunning {
+                killApp(safariID)
+                Thread.sleep(forTimeInterval: 1.0)
+                shell("/usr/bin/open", ["-a", "Safari"])
+                Thread.sleep(forTimeInterval: 2.5)
+                return spoofSafariJS(lat: lat, lon: lon,
+                    note: "Safari restarted to apply 'Allow JS from Apple Events'")
+            } else {
+                // Safari not running — just open it
+                shell("/usr/bin/open", ["-a", "Safari"])
+                Thread.sleep(forTimeInterval: 2.5)
+                return spoofSafariJS(lat: lat, lon: lon,
+                    note: "Safari launched with JS Apple Events enabled")
+            }
+        }
+        return spoofSafariJS(lat: lat, lon: lon, note: nil)
+    }
+
+    private static func spoofSafariJS(lat: Double, lon: Double, note: String?) -> (Bool, String) {
         let js = """
         (function(){
         var fc={latitude:\(lat),longitude:\(lon),accuracy:100,altitude:null,altitudeAccuracy:null,heading:null,speed:null};
@@ -149,7 +200,8 @@ enum BrowserSpoofer {
             return (false, error.localizedDescription)
         }
         if p.terminationStatus == 0 {
-            return (true, "JS injected into Safari front tab")
+            let extra = note != nil ? " (\(note!))" : ""
+            return (true, "JS injected into Safari front tab\(extra)")
         }
         let e = String(data: errPipe.fileHandleForReading.readDataToEndOfFile(), encoding: .utf8) ?? ""
         return (false, e.trimmingCharacters(in: .whitespacesAndNewlines))
@@ -165,5 +217,33 @@ enum BrowserSpoofer {
         Thread.sleep(forTimeInterval: 0.6)
         let still = NSRunningApplication.runningApplications(withBundleIdentifier: bid)
         for a in still { a.forceTerminate() }
+    }
+
+    @discardableResult
+    private static func shell(_ path: String, _ args: [String]) -> Int32 {
+        let p = Process()
+        p.executableURL = URL(fileURLWithPath: path)
+        p.arguments = args
+        p.standardOutput = FileHandle.nullDevice
+        p.standardError = FileHandle.nullDevice
+        try? p.run()
+        p.waitUntilExit()
+        return p.terminationStatus
+    }
+
+    private static func shellCapture(_ path: String, _ args: [String]) -> (Int32, String, String) {
+        let p = Process()
+        p.executableURL = URL(fileURLWithPath: path)
+        p.arguments = args
+        let outPipe = Pipe()
+        let errPipe = Pipe()
+        p.standardOutput = outPipe
+        p.standardError = errPipe
+        do { try p.run(); p.waitUntilExit() } catch {
+            return (-1, "", error.localizedDescription)
+        }
+        let out = String(data: outPipe.fileHandleForReading.readDataToEndOfFile(), encoding: .utf8) ?? ""
+        let err = String(data: errPipe.fileHandleForReading.readDataToEndOfFile(), encoding: .utf8) ?? ""
+        return (p.terminationStatus, out, err)
     }
 }
