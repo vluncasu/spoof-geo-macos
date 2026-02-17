@@ -67,7 +67,7 @@ enum BrowserSpoofer {
         return (true, "Launched with CDP on port \(debugPort)")
     }
 
-    /// Send Emulation.setGeolocationOverride to all open tabs
+    /// Send Emulation.setGeolocationOverride to all open tabs + grant permission
     @discardableResult
     static func setGeolocation(lat: Double, lon: Double) -> (Bool, String) {
         guard let url = URL(string: "http://localhost:\(debugPort)/json"),
@@ -82,7 +82,7 @@ enum BrowserSpoofer {
             guard let ws = tab["webSocketDebuggerUrl"] as? String,
                   let type = tab["type"] as? String, type == "page"
             else { continue }
-            if sendCDP(ws: ws, lat: lat, lon: lon) { count += 1 }
+            if sendCDPFull(ws: ws, lat: lat, lon: lon) { count += 1 }
         }
         if count > 0 {
             return (true, "Geolocation set on \(count) tab(s)")
@@ -97,7 +97,17 @@ enum BrowserSpoofer {
         return true
     }
 
-    private static func sendCDP(ws wsString: String, lat: Double, lon: Double) -> Bool {
+    /// Get number of open tabs
+    static var cdpTabCount: Int {
+        guard let url = URL(string: "http://localhost:\(debugPort)/json"),
+              let data = try? Data(contentsOf: url),
+              let tabs = try? JSONSerialization.jsonObject(with: data) as? [[String: Any]]
+        else { return 0 }
+        return tabs.filter { ($0["type"] as? String) == "page" }.count
+    }
+
+    /// Full CDP sequence: grant permission → set geolocation → optionally reload
+    private static func sendCDPFull(ws wsString: String, lat: Double, lon: Double) -> Bool {
         guard let url = URL(string: wsString) else { return false }
         let sem = DispatchSemaphore(value: 0)
         var ok = false
@@ -105,14 +115,34 @@ enum BrowserSpoofer {
         let task = URLSession.shared.webSocketTask(with: url)
         task.resume()
 
-        let cmd: [String: Any] = [
+        // Command 1: Grant geolocation permission
+        let grantCmd: [String: Any] = [
             "id": 1,
+            "method": "Browser.grantPermissions",
+            "params": [
+                "permissions": ["geolocation"],
+                "origin": "*"
+            ]
+        ]
+        if let d = try? JSONSerialization.data(withJSONObject: grantCmd),
+           let s = String(data: d, encoding: .utf8) {
+            let sem1 = DispatchSemaphore(value: 0)
+            task.send(.string(s)) { _ in sem1.signal() }
+            _ = sem1.wait(timeout: .now() + 2)
+            // Read response to clear buffer
+            task.receive { _ in }
+            Thread.sleep(forTimeInterval: 0.1)
+        }
+
+        // Command 2: Set geolocation override
+        let cmd: [String: Any] = [
+            "id": 2,
             "method": "Emulation.setGeolocationOverride",
-            "params": ["latitude": lat, "longitude": lon, "accuracy": 100]
+            "params": ["latitude": lat, "longitude": lon, "accuracy": 1]
         ]
         guard let jsonData = try? JSONSerialization.data(withJSONObject: cmd),
               let json = String(data: jsonData, encoding: .utf8)
-        else { return false }
+        else { task.cancel(with: .goingAway, reason: nil); return false }
 
         task.send(.string(json)) { err in
             ok = (err == nil)

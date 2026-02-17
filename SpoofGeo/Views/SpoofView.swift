@@ -6,10 +6,11 @@ struct SpoofView: View {
     @StateObject private var search = SearchCompleter()
     @State private var input = ""
     @State private var cam: MapCameraPosition = .region(
-        MKCoordinateRegion(center: .init(latitude: 44.4268, longitude: 26.1025),
+        MKCoordinateRegion(center: .init(latitude: 46.7712, longitude: 23.6236),
                            span: .init(latitudeDelta: 0.04, longitudeDelta: 0.04))
     )
     @State private var showSuggestions = false
+    @State private var showLog = true
 
     var body: some View {
         VStack(spacing: 0) {
@@ -19,6 +20,9 @@ struct SpoofView: View {
                 if showSuggestions && !search.results.isEmpty {
                     suggestionList
                 }
+            }
+            if showLog && !loc.statusLog.isEmpty {
+                logPanel
             }
             bottomBar
         }
@@ -149,6 +153,33 @@ struct SpoofView: View {
         .padding(.top, 6)
     }
 
+    // MARK: - Status Log
+    private var logPanel: some View {
+        VStack(spacing: 0) {
+            Divider()
+            ScrollViewReader { proxy in
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 2) {
+                        ForEach(Array(loc.statusLog.enumerated()), id: \.offset) { idx, line in
+                            Text(line)
+                                .font(.system(size: 10, design: .monospaced))
+                                .foregroundStyle(line.contains("error") || line.contains("FAILED") ? .red : .secondary)
+                                .textSelection(.enabled)
+                                .id(idx)
+                        }
+                    }
+                    .padding(.horizontal, 10).padding(.vertical, 4)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                }
+                .frame(height: 80)
+                .background(.black.opacity(0.03))
+                .onChange(of: loc.statusLog.count) { _, _ in
+                    withAnimation { proxy.scrollTo(loc.statusLog.count - 1, anchor: .bottom) }
+                }
+            }
+        }
+    }
+
     // MARK: - Bottom Bar
     private var bottomBar: some View {
         HStack(spacing: 10) {
@@ -170,6 +201,14 @@ struct SpoofView: View {
             }
             .buttonStyle(.bordered)
             .controlSize(.small)
+
+            Button { showLog.toggle() } label: {
+                Image(systemName: showLog ? "text.badge.checkmark" : "text.badge.xmark")
+                    .font(.system(size: 11))
+            }
+            .buttonStyle(.bordered)
+            .controlSize(.small)
+            .help(showLog ? "Hide log" : "Show log")
 
             Button { toggle() } label: {
                 HStack(spacing: 4) {
