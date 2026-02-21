@@ -12,6 +12,16 @@ SpoofGeo intercepts and replaces the geolocation coordinates returned by browser
 
 The tool is intended for software testing, development, and research scenarios where deterministic geolocation data is required.
 
+## Screenshots
+
+| Spoof View | Test View |
+|:---:|:---:|
+| ![Spoof View](screenshots/01-spoof-view.png) | ![Test View](screenshots/02-test-view.png) |
+
+| Apps View | Browser Result |
+|:---:|:---:|
+| ![Apps View](screenshots/03-apps-view.png) | ![Browser Result](screenshots/04-browser-result.png) |
+
 ## Architecture
 
 ```
