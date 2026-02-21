@@ -19,6 +19,8 @@ struct MainView: View {
             case .test:  TestView()
             case .apps:  AppsView()
             }
+            Divider()
+            footer
         }
         .background(.background)
     }
@@ -47,5 +49,23 @@ struct MainView: View {
             .padding(.trailing, 4)
         }
         .padding(.horizontal, 16)
+    }
+
+    private var footer: some View {
+        HStack {
+            Spacer()
+            Text("Terabitlab")
+                .font(.system(size: 10, weight: .medium))
+                .foregroundStyle(.secondary)
+            Text("—")
+                .font(.system(size: 10))
+                .foregroundStyle(.quaternary)
+            Link("terabitlab.com", destination: URL(string: "https://terabitlab.com")!)
+                .font(.system(size: 10, weight: .medium))
+                .foregroundStyle(.blue.opacity(0.7))
+            Spacer()
+        }
+        .padding(.vertical, 5)
+        .background(.bar)
     }
 }

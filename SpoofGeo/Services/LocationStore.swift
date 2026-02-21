@@ -45,9 +45,10 @@ class LocationStore: NSObject, ObservableObject, CLLocationManagerDelegate {
         }
     }
 
-    // MARK: - Spoof (multi-method, auto-detect)
+    // MARK: - Spoof (config + simulators + existing sessions only)
 
-    /// Start spoofing — auto-detect all running browsers, relaunch as needed, start timer
+    /// Start spoofing — writes config, pushes to simulators, re-pushes to existing CDP sessions.
+    /// Does NOT kill or relaunch any browsers. Use the Apps tab to explicitly launch/spoof browsers.
     func applySpoof() {
         log("Starting spoof → [\(f(spoofLat)), \(f(spoofLon))]")
 
@@ -58,12 +59,39 @@ class LocationStore: NSObject, ObservableObject, CLLocationManagerDelegate {
         // 2. iOS Simulators
         SimHelper.setLocation(lat: spoofLat, lon: spoofLon)
 
-        // 3. Auto-detect and spoof all running browsers
+        // 3. Push to existing CDP sessions (no relaunch!) — reload pages so they re-request geolocation
         DispatchQueue.global(qos: .userInitiated).async { [self] in
-            autoSpoofBrowsers(isInitial: true)
+            if BrowserSpoofer.isCDPActive {
+                let (ok, msg) = BrowserSpoofer.setGeolocation(lat: spoofLat, lon: spoofLon, reload: true)
+                DispatchQueue.main.async { [self] in
+                    log("CDP push: \(msg)")
+                    if ok {
+                        // Find which chromium is running
+                        let running = NSWorkspace.shared.runningApplications
+                            .compactMap { $0.bundleIdentifier }
+                            .filter { BrowserSpoofer.isChromium($0) }
+                        for bid in running { spoofedApps.insert(bid) }
+                    }
+                }
+            } else {
+                DispatchQueue.main.async { [self] in
+                    log("No CDP session — use Apps tab → Launch with Debug for Chrome")
+                }
+            }
+
+            // 4. Push to Safari if running (JS inject, no kill)
+            let safariRunning = !NSRunningApplication
+                .runningApplications(withBundleIdentifier: BrowserSpoofer.safariID).isEmpty
+            if safariRunning {
+                let (ok, msg) = BrowserSpoofer.spoofSafari(lat: spoofLat, lon: spoofLon)
+                DispatchQueue.main.async { [self] in
+                    log("Safari: \(msg)")
+                    if ok { spoofedApps.insert(BrowserSpoofer.safariID) }
+                }
+            }
         }
 
-        // 4. Start periodic re-push (every 3s — catches new tabs, page reloads)
+        // 5. Start periodic re-push (every 3s — catches new tabs, page reloads)
         pushTimer?.invalidate()
         pushTimer = Timer.scheduledTimer(withTimeInterval: 3.0, repeats: true) { [weak self] _ in
             guard let self, self.active else { return }
@@ -73,90 +101,11 @@ class LocationStore: NSObject, ObservableObject, CLLocationManagerDelegate {
         }
     }
 
-    /// Auto-detect running browsers and spoof them
-    private func autoSpoofBrowsers(isInitial: Bool) {
-        let running = NSWorkspace.shared.runningApplications
-            .filter { $0.activationPolicy == .regular }
-            .compactMap { $0.bundleIdentifier }
-
-        // --- Chromium browsers ---
-        let chromiums = running.filter { BrowserSpoofer.isChromium($0) }
-        for bid in chromiums {
-            // Check if CDP is already active
-            if BrowserSpoofer.isCDPActive {
-                let (ok, msg) = BrowserSpoofer.setGeolocation(lat: spoofLat, lon: spoofLon)
-                DispatchQueue.main.async { [self] in
-                    log("Chrome CDP: \(msg)")
-                    if ok { spoofedApps.insert(bid) }
-                }
-            } else if isInitial {
-                // Relaunch with debug port
-                DispatchQueue.main.async { [self] in log("Relaunching \(bid) with CDP debug port…") }
-                let (launchOK, launchMsg) = BrowserSpoofer.launchChromiumWithDebug(bundleID: bid)
-                DispatchQueue.main.async { [self] in log("Chrome: \(launchMsg)") }
-                if launchOK {
-                    // Wait for CDP to come up, then set geolocation
-                    Thread.sleep(forTimeInterval: 1.0)
-                    let (ok, msg) = BrowserSpoofer.setGeolocation(lat: spoofLat, lon: spoofLon)
-                    DispatchQueue.main.async { [self] in
-                        log("Chrome CDP: \(msg)")
-                        if ok { spoofedApps.insert(bid) }
-                    }
-                }
-            }
-        }
-
-        // --- Safari ---
-        let hasSafari = running.contains(BrowserSpoofer.safariID)
-        if hasSafari {
-            let (ok, msg) = BrowserSpoofer.spoofSafari(lat: spoofLat, lon: spoofLon)
-            DispatchQueue.main.async { [self] in
-                log("Safari: \(msg)")
-                if ok { spoofedApps.insert(BrowserSpoofer.safariID) }
-            }
-        }
-
-        if chromiums.isEmpty && !hasSafari {
-            DispatchQueue.main.async { [self] in
-                log("No browsers detected — open a browser and it will be auto-spoofed")
-            }
-        }
-    }
-
-    /// Periodic silent re-push (doesn't relaunch, just re-applies to existing sessions)
+    /// Periodic silent re-push to existing sessions only (NEVER kills or relaunches anything)
     private func periodicPush() {
         SpoofConfig.write(lat: spoofLat, lon: spoofLon)
         if BrowserSpoofer.isCDPActive {
             BrowserSpoofer.setGeolocation(lat: spoofLat, lon: spoofLon)
-        }
-        // Re-check for newly opened browsers
-        let running = NSWorkspace.shared.runningApplications
-            .filter { $0.activationPolicy == .regular }
-            .compactMap { $0.bundleIdentifier }
-
-        // Auto-detect new Chrome that wasn't CDP'd yet
-        let chromiums = running.filter { BrowserSpoofer.isChromium($0) }
-        for bid in chromiums {
-            if !spoofedApps.contains(bid) && !BrowserSpoofer.isCDPActive {
-                let (launchOK, _) = BrowserSpoofer.launchChromiumWithDebug(bundleID: bid)
-                if launchOK {
-                    Thread.sleep(forTimeInterval: 1.0)
-                    let (ok, msg) = BrowserSpoofer.setGeolocation(lat: spoofLat, lon: spoofLon)
-                    DispatchQueue.main.async { [self] in
-                        log("Auto-detected Chrome: \(msg)")
-                        if ok { spoofedApps.insert(bid) }
-                    }
-                }
-            }
-        }
-
-        // Auto-detect newly opened Safari
-        if running.contains(BrowserSpoofer.safariID) && !spoofedApps.contains(BrowserSpoofer.safariID) {
-            let (ok, msg) = BrowserSpoofer.spoofSafari(lat: spoofLat, lon: spoofLon)
-            DispatchQueue.main.async { [self] in
-                log("Auto-detected Safari: \(msg)")
-                if ok { spoofedApps.insert(BrowserSpoofer.safariID) }
-            }
         }
     }
 

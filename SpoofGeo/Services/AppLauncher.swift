@@ -42,17 +42,19 @@ enum AppLauncher {
     }
 
     /// Spoof a browser (detect type and use appropriate method)
+    /// For Chromium: uses existing CDP session if available, otherwise offers to launch with debug
     static func spoofBrowser(bundleID: String, lat: Double, lon: Double) -> (Bool, String) {
         if BrowserSpoofer.isChromium(bundleID) {
             // Check if CDP is already active
             if BrowserSpoofer.isCDPActive {
-                return BrowserSpoofer.setGeolocation(lat: lat, lon: lon)
+                return BrowserSpoofer.setGeolocation(lat: lat, lon: lon, reload: true)
             }
-            // Need to relaunch with debugging
+            // No CDP session — launch with debug (this will close + reopen Chrome WITH the debug port)
             let (launchOK, launchMsg) = BrowserSpoofer.launchChromiumWithDebug(bundleID: bundleID)
             if !launchOK { return (false, launchMsg) }
-            // Now set geolocation
-            return BrowserSpoofer.setGeolocation(lat: lat, lon: lon)
+            // Wait a bit more for CDP to be ready, then set geolocation
+            Thread.sleep(forTimeInterval: 1.0)
+            return BrowserSpoofer.setGeolocation(lat: lat, lon: lon, reload: true)
         }
         if BrowserSpoofer.isSafari(bundleID) {
             return BrowserSpoofer.spoofSafari(lat: lat, lon: lon)
